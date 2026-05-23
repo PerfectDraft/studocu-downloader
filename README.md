@@ -2,6 +2,9 @@
 
 A powerful, lightweight Chrome Extension (Manifest V3) and DevTools Snippet designed to effortlessly remove watermarks and download complete documents from Studocu and its localized domains as high-quality PDFs.
 
+> [!NOTE]
+> This entire project was **vibe-coded** using **Antigravity**, the powerful agentic AI coding assistant developed by the Google DeepMind team. Just guiding the vibe! 🚀
+
 ---
 
 ## ✨ Features
