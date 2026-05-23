@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Studocu Downloader",
+  "version": "1.0",
+  "description": "Remove watermarks and download Studocu documents as PDF.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": [
+    "cookies",
+    "scripting",
+    "activeTab",
+    "storage"
+  ],
+  "host_permissions": [
+    "*://*.studeersnel.nl/*",
+    "*://*.studocu.com/*",
+    "*://*.studocu.id/*",
+    "*://*.studocu.vn/*"
+  ]
+}
