@@ -1,23 +1,23 @@
 // ============================================================
 // Studocu Downloader - DevTools Snippet
-// Paste vào Console tab trong DevTools rồi nhấn Enter
+// Paste into the Console tab in DevTools, then press Enter
 // ============================================================
 
 (async () => {
   // clear console
   console.clear();
 
-  console.log('[Studocu] Bắt đầu...');
+  console.log('[Studocu] Starting...');
 
-  // --- Lấy dữ liệu từ Next.js ---
+  // --- Extract data from Next.js ---
   const { documentAccess, pageDataList, seoData } = window.__NEXT_DATA__.props.pageProps;
   const { url, objectKey, signedQueryParams } = documentAccess;
   const params = signedQueryParams.global;
 
   const totalPages = pageDataList.length;
-  console.log(`[Studocu] Tổng số trang: ${totalPages}`);
+  console.log(`[Studocu] Total pages: ${totalPages}`);
 
-  // --- Fetch từng trang song song ---
+  // --- Fetch each page in parallel ---
   const pageRequests = pageDataList.map(async ({ pageHtml, pageNumber, pageHtmlWrapper }) => {
     if (!pageHtml) {
       const pageUrl = `${url}${objectKey}${pageNumber}.page${params}`;
@@ -27,34 +27,34 @@
       const res = await fetch(pageUrl);
       const text = await res.text();
 
-      // Thay thế tên file background bằng URL đầy đủ để ảnh hiển thị đúng
+      // Replace background filename with full URL for correct image rendering
       pageHtml = text.replace(backgroundFile, backgroundUrl);
     }
 
-    console.log(`[Studocu] Đã tải trang ${pageNumber}/${totalPages}`);
+    console.log(`[Studocu] Loaded page ${pageNumber}/${totalPages}`);
     return `${pageHtmlWrapper}${pageHtml}</div>`;
   });
 
   const pageContents = await Promise.all(pageRequests);
-  console.log('[Studocu] Tải xong tất cả trang!');
+  console.log('[Studocu] Finished loading all pages!');
 
-  // --- Tính scale từ ảnh đầu tiên để PDF đúng tỉ lệ ---
+  // --- Calculate scale from the first page to ensure correct PDF aspect ratio ---
   const firstPageEl = document.querySelector('div[data-page-index="0"] .page-content');
   const firstImage = firstPageEl.querySelector('img.bi');
 
-  // Tạm hiện nếu đang ẩn để đọc kích thước
+  // Temporarily display if hidden to read dimensions
   const wasHidden = firstPageEl.style.display === 'none';
   if (wasHidden) firstPageEl.style.display = 'block';
   const scaleX = firstImage.naturalWidth / firstImage.offsetWidth;
   const scaleY = firstImage.naturalHeight / firstImage.offsetHeight;
-  if (wasHidden) firstPageEl.style.display = 'none'; // Ẩn lại
+  if (wasHidden) firstPageEl.style.display = 'none'; // Hide again
 
   const pageWidth = firstImage.naturalWidth;
   const pageHeight = firstImage.naturalHeight;
 
-  // --- Tạo container chứa toàn bộ nội dung ---
+  // --- Create container containing the entire document ---
   const CONTAINER_ID = 'studotools-document-container';
-  document.getElementById(CONTAINER_ID)?.remove(); // Xóa nếu đã chạy trước đó
+  document.getElementById(CONTAINER_ID)?.remove(); // Remove if already exists from previous runs
 
   const container = document.createElement('div');
   container.id = CONTAINER_ID;
@@ -64,7 +64,7 @@
     </div>
   `;
 
-  // --- CSS: ẩn khi bình thường, chỉ hiện khi in ---
+  // --- CSS: hide by default, display only when printing ---
   const style = document.createElement('style');
   style.textContent = `
     #${CONTAINER_ID} { visibility: hidden; }
@@ -88,20 +88,20 @@
   container.append(style);
   document.body.append(container);
 
-  // --- Chờ ảnh load xong ---
-  console.log('[Studocu] Đang chờ ảnh tải...');
+  // --- Wait for all images to finish loading ---
+  console.log('[Studocu] Waiting for images to load...');
   const images = Array.from(container.querySelectorAll('img'));
   await Promise.all(images.map(img =>
     img.complete ? Promise.resolve() : new Promise(r => { img.onload = img.onerror = r; })
   ));
 
-  // --- Chờ font load xong ---
-  console.log('[Studocu] Đang chờ font tải...');
+  // --- Wait for fonts to finish loading ---
+  console.log('[Studocu] Waiting for fonts to load...');
   await document.fonts?.ready;
   await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-  // --- In PDF ---
-  console.log('[Studocu] Mở hộp thoại in! Chọn "Save as PDF".');
+  // --- Print PDF ---
+  console.log('[Studocu] Print dialog opened! Select "Save as PDF".');
   const originalTitle = document.title;
   document.title = seoData.originalTitle;
   window.print();
