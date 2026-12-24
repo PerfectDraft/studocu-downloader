@@ -3,6 +3,21 @@
 All notable changes to this project are documented in this file.
 Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] — 2026-12-24
+
+### Fixed
+
+- **Scribd text cut off at ~1/3 of each page** — the `text_layer` relies on
+  `transform: scale(0.2)` over 5x-scaled coordinates; Chrome's print
+  rasterizer fragments the layer by its untransformed geometry and clips
+  spans whose raw position exceeds the page height. The transform is now
+  converted to a layout `zoom` (scale read from the computed matrix), so
+  spans land inside the page fragment and print fully.
+- **3 trailing blank pages** — `page-break-after: always` was applied to
+  every element inside the container (including `.newpage` and wrappers),
+  overflowing extra blank pages. The break is now only on `.scribd-page`,
+  with a `:last-child` reset.
+
 ## [1.2.0] — 2026-12-24
 
 ### Fixed

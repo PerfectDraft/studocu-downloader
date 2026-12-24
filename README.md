@@ -2,7 +2,7 @@
 
 A powerful, lightweight Chrome Extension (Manifest V3) and DevTools Snippet designed to remove watermarks and download complete documents from **Studocu** and **Scribd** as high-quality PDFs.
 
-**Current version:** 1.2.0 — see [CHANGELOG.md](CHANGELOG.md)
+**Current version:** 1.2.1 — see [CHANGELOG.md](CHANGELOG.md)
 
 > [!NOTE]
 > This project was originally **vibe-coded** using **Antigravity**, the agentic AI coding assistant. Scribd support added via reverse engineering.

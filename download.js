@@ -3,7 +3,7 @@
 // Executed automatically by the extension (MAIN world)
 // ============================================================
 
-const EXT_VERSION = '1.2.0';
+const EXT_VERSION = '1.2.1';
 
 (async () => {
   console.log(`[Downloader] Studocu & Scribd Downloader v${EXT_VERSION}`);
@@ -346,18 +346,23 @@ async function downloadScribd() {
       #${CONTAINER_ID}, #${CONTAINER_ID} * {
         visibility: visible !important;
         box-shadow: none !important;
-        page-break-after: always;
-        break-after: always;
         border: none !important;
       }
       .scribd-page {
         page-break-after: always;
         break-after: always;
+        break-inside: avoid;
         width: ${pageWidth}px;
         height: ${pageHeight}px;
         overflow: hidden;
         position: relative;
         background: #fff;
+      }
+      /* Without this reset the last page's break-after creates one or
+         more trailing blank pages in the printed PDF. */
+      .scribd-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
       }
     }
   `;
@@ -376,6 +381,28 @@ async function downloadScribd() {
   }
 
   document.body.append(container);
+
+  // --- Convert the text_layer's paint transform to a layout zoom ---
+  // Scribd's text_layer holds 5x-scaled coordinates and relies on
+  // `transform: scale(0.2)`. On screen that renders fine, but Chrome's
+  // print rasterizer fragments the layer by its untransformed geometry
+  // and clips every span whose raw top exceeds the page height — only
+  // the top ~1/3 of the text survived printing. `zoom` scales at layout
+  // time, so the spans end up inside the page fragment and print fully.
+  const tlProbe = container.querySelector('.text_layer');
+  if (tlProbe) {
+    let scale = 0.2;
+    const tf = getComputedStyle(tlProbe).transform;
+    const mat = tf && tf !== 'none' ? tf.match(/matrix\(([^)]+)\)/) : null;
+    if (mat) {
+      const vals = mat[1].split(',').map(Number);
+      if (vals.length >= 1 && vals[0]) scale = vals[0];
+    }
+    const zoomStyle = document.createElement('style');
+    zoomStyle.textContent = `#${CONTAINER_ID} .text_layer { transform: none !important; zoom: ${scale}; }`;
+    container.append(zoomStyle);
+    console.log(`[Scribd] text_layer transform -> zoom ${scale}`);
+  }
 
   // --- Force all images to load ---
   console.log('[Scribd] Loading images...');
