@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Studocu Downloader",
-  "version": "1.0",
-  "description": "Remove watermarks and download Studocu documents as PDF.",
+  "version": "1.2.0",
+  "description": "Remove watermarks and download Studocu & Scribd documents as PDF.",
   "action": {
     "default_popup": "popup.html",
     "default_icon": {
@@ -26,6 +26,8 @@
     "*://*.studeersnel.nl/*",
     "*://*.studocu.com/*",
     "*://*.studocu.id/*",
-    "*://*.studocu.vn/*"
+    "*://*.studocu.vn/*",
+    "*://*.scribd.com/*",
+    "*://*.scribdassets.com/*"
   ]
 }

@@ -1,29 +1,31 @@
-# ⚡ Studocu Downloader & Watermark Remover
+# ⚡ Studocu & Scribd Downloader
 
-A powerful, lightweight Chrome Extension (Manifest V3) and DevTools Snippet designed to effortlessly remove watermarks and download complete documents from Studocu and its localized domains as high-quality PDFs.
+A powerful, lightweight Chrome Extension (Manifest V3) and DevTools Snippet designed to remove watermarks and download complete documents from **Studocu** and **Scribd** as high-quality PDFs.
+
+**Current version:** 1.2.0 — see [CHANGELOG.md](CHANGELOG.md)
 
 > [!NOTE]
-> This entire project was **vibe-coded** using **Antigravity**, the powerful agentic AI coding assistant developed by the Google DeepMind team. Just guiding the vibe! 🚀
+> This project was originally **vibe-coded** using **Antigravity**, the agentic AI coding assistant. Scribd support added via reverse engineering.
 
 ---
 
 ## ✨ Features
 
-- 💧 **Watermark Remover:** Clears tracking cookies (`sd_docs`) in a single click, instantly unlocking cleaner document views.
-- 📄 **High-Quality PDF Export:** Fetches original HTML pages, full background images, and fonts directly from Next.js state data in parallel, assembling them perfectly for export.
-- 📐 **Dynamic Scaling:** Computes precise aspect ratios and natural page dimensions on-the-fly to guarantee perfect PDF printing layouts.
-- 🎨 **Premium UI/UX:** Built with a modern popup design featuring dynamic loading animations, responsive statuses, automatic theme synchronization, and manually toggleable Dark/Light modes.
-- 💻 **Console Snippet Alternative:** Includes `devtools_snippet.js` for advanced users who prefer executing directly in browser DevTools without installing an extension.
+- 📄 **Scribd Support:** Download documents, presentations, and embeds from Scribd as PDF — no upload needed, no external service.
+- 💧 **Watermark Remover:** Clears tracking cookies (`sd_docs`) on Studocu in a single click.
+- 📄 **High-Quality PDF Export:** Fetches original page content directly from Scribd's JSONP endpoints or Studocu's Next.js state data.
+- 📐 **Dynamic Scaling:** Computes precise aspect ratios and natural page dimensions on-the-fly.
+- 🎨 **Premium UI/UX:** Modern popup with dynamic loading animations, Dark/Light modes, and document info display.
+- 💻 **Console Snippet Alternative:** Includes `devtools_snippet.js` for running directly in DevTools.
 
 ---
 
 ## 🌐 Supported Domains
 
-The extension works seamlessly across the following Studocu domains:
-- `studocu.com`
-- `studocu.vn`
-- `studocu.id`
-- `studeersnel.nl`
+| Site | Domains |
+|------|---------|
+| **Studocu** | `studocu.com`, `studocu.vn`, `studocu.id`, `studeersnel.nl` |
+| **Scribd** | `scribd.com`, `www.scribd.com` |
 
 ---
 
@@ -31,57 +33,94 @@ The extension works seamlessly across the following Studocu domains:
 
 ### Option A: Install as a Chrome Extension (Recommended)
 
-1. **Clone or Download** this repository to your local machine.
-2. Open Google Chrome (or any Chromium-based browser like Brave, Edge, Opera).
-3. Go to the Extensions page by typing `chrome://extensions/` in the URL bar.
-4. Enable **Developer mode** using the toggle switch in the top-right corner.
-5. Click the **Load unpacked** button in the top-left corner.
-6. Select the folder containing the project files (where `manifest.json` is located).
+1. **Clone or Download** this repository.
+2. Open Chrome → `chrome://extensions/`
+3. Enable **Developer mode** (top-right toggle).
+4. Click **Load unpacked** → select the project folder.
 
 ### Option B: Use the DevTools Snippet
 
-If you don't wish to install the extension, you can use the standalone snippet:
-1. Open the document page on Studocu.
-2. Open browser Developer Tools (`F12` or `Ctrl+Shift+I` / `Cmd+Opt+I`).
-3. Switch to the **Console** tab.
-4. Copy the entire contents of `devtools_snippet.js` and paste it into the console.
-5. Press `Enter` to run.
+1. Open a document page on Studocu or Scribd.
+2. Open DevTools (`F12`) → **Console** tab.
+3. Paste the contents of `devtools_snippet.js` and press `Enter`.
 
 ---
 
 ## 🛠️ How to Use
 
-### Removing Watermarks
-1. Go to any supported Studocu document page.
-2. Click the **Studocu Downloader** extension icon in your browser toolbar.
-3. Click the **Remove Watermark** button.
-4. The extension will automatically clear the tracking cookies and reload the tab, revealing the clean document.
+### Removing Watermarks (Studocu only)
+1. Go to a Studocu document page.
+2. Click the extension icon → **Remove Watermark**.
+3. Cookies are cleared and the page reloads.
 
 ### Downloading as PDF
-1. Ensure the page has loaded completely.
-2. Click the extension icon to view document metadata (Title and Total Pages).
-3. Click the **Download as PDF** button.
-4. The extension will fetch and compile all document pages in the background.
-5. Once completed, the browser print dialog will appear. Set the Destination to **Save as PDF**, select paper size, and save the document!
+1. Open a document page (Studocu or Scribd).
+2. Click the extension icon to see document info (title, pages, source).
+3. Click **Download as PDF**.
+4. In the print dialog, select **Save as PDF** as the destination.
 
 ---
 
-## 🔬 Technical Details & Architecture
+## 🔬 Technical Details
 
-- **Manifest V3:** Adheres to modern extension guidelines using declarative script injection via `chrome.scripting.executeScript`.
-- **Main World Execution (`world: 'MAIN'`):** Since Next.js attaches the document state onto the window object (`window.__NEXT_DATA__`), the download script is injected into the site's Main execution world rather than an isolated extension sandbox.
-- **Parallel Downloading:** Rather than loading pages sequentially, the download manager triggers fetches in parallel using `Promise.all`, maximizing speed and resource efficiency.
-- **Aspect Ratio Calibration:** Resolves common scaling issues in browser-printed PDFs by programmatically calculating physical element dimensions versus natural asset sizes:
-  ```js
-  const scaleX = firstImage.naturalWidth / firstImage.offsetWidth;
-  const scaleY = firstImage.naturalHeight / firstImage.offsetHeight;
-  ```
-- **Print Media Injections:** Inject custom `@media print` CSS rules dynamically during the printing process to hide layout noise (sidebars, headers, footers) and isolate only the constructed document.
+### How Scribd Download Works
+
+Scribd doesn't use `__NEXT_DATA__` like Studocu. Instead, it uses a **JSONP-based page system**:
+
+1. **Page Discovery** — The extension tries 4 strategies in order:
+   - `window.docManager.pages` — direct access to the page manager object
+   - `addPage({...})` calls in inline `<script>` tags
+   - `/document/{id}/token` endpoint — returns HTML with JSONP URLs
+   - Full scan of all `<script>` tags for JSONP URL patterns
+
+2. **JSONP URLs** — Each page has a URL like:
+   ```
+   https://html.scribdassets.com/{docHash}/pages/{pageNum}-{pageHash}.jsonp
+   ```
+   The JSONP response contains the page's HTML content wrapped in `window.pageN_callback(["..."])`.
+
+3. **Image Fallback** — If JSONP fetch fails, falls back to:
+   ```
+   https://html.scribdassets.com/{docHash}/images/{pageNum}-{pageHash}.jpg
+   ```
+
+4. **PDF Assembly** — All page contents are assembled into a hidden container, then `window.print()` is called with `@media print` CSS to isolate only the document pages.
+
+### How Studocu Download Works
+
+1. Reads `window.__NEXT_DATA__.props.pageProps` for document metadata.
+2. Fetches each page's HTML from Studocu's signed CDN URLs.
+3. Calculates scale from the first page's natural vs. rendered dimensions.
+4. Builds a hidden container and triggers `window.print()`.
+
+### Manifest V3 Permissions
+
+| Permission | Purpose |
+|-----------|---------|
+| `scripting` | Inject `download.js` into the page (MAIN world) |
+| `activeTab` | Access the current tab for script injection |
+| `cookies` | Read/remove Studocu watermark cookies |
+| `storage` | Persist theme preference |
+
+| Host Permission | Purpose |
+|----------------|---------|
+| `*.studocu.com`, `*.studocu.vn`, `*.studocu.id`, `*.studeersnel.nl` | Studocu document pages |
+| `*.scribd.com` | Scribd document pages + token endpoint |
+| `*.scribdassets.com` | Scribd page JSONP content + images |
+
+---
+
+## ⚠️ Limitations
+
+- **Scribd books/audiobooks/podcasts** — Protected store items, not uploaded documents. May not work.
+- **Scribd blurred pages** — Pages behind a paywall that Scribd hasn't loaded for your session may be missing.
+- **Scribd text extraction** — The PDF is image-based (printed from the browser), so text may not be selectable in all cases.
+- **Studocu Premium pages** — Pages beyond your free preview limit won't be included.
 
 ---
 
 ## ⚠️ Disclaimer & License
 
-This project is created strictly for educational purposes and personal archival. Please respect the copyright of content owners and authors. 
+For educational purposes and personal archival only. Respect the copyright of content owners and authors.
 
 Licensed under the [MIT License](LICENSE).

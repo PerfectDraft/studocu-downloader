@@ -7,6 +7,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const docInfoEl = document.getElementById('doc-info');
   const docTitleEl = document.getElementById('doc-title');
   const docPagesEl = document.getElementById('doc-pages');
+  const docTypeEl = document.getElementById('doc-type');
+
+  // Show extension version (from manifest) in the footer
+  document.getElementById('ext-version').textContent =
+    'v' + chrome.runtime.getManifest().version;
 
   // Load saved theme or use system preference
   chrome.storage.local.get(['theme'], (result) => {
@@ -46,51 +51,127 @@ document.addEventListener('DOMContentLoaded', () => {
     statusEl.className = `status-msg ${type}`;
   }
 
+  // Detect which site we're on
+  function getSiteType(hostname) {
+    if (/(^|\.)scribd\.com$/.test(hostname)) return 'scribd';
+    if (/(^|\.)(studocu\.com|studeersnel\.nl|studocu\.id|studocu\.vn)$/.test(hostname)) return 'studocu';
+    return null;
+  }
+
   // Fetch document info immediately
   async function fetchDocumentInfo() {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab) return;
       
-      const url = new URL(tab.url);
-      const allowedDomains = ['studocu.com', 'studeersnel.nl', 'studocu.id', 'studocu.vn'];
-      
-      const isAllowed = allowedDomains.some(domain => url.hostname.endsWith(domain));
-      
-      if (!isAllowed) {
-        showStatus('Please navigate to a supported Studocu page first.', 'error');
+      let url;
+      try {
+        url = new URL(tab.url);
+      } catch (e) {
+        // tab.url might be undefined or chrome:// URL
+        showStatus('Please navigate to a supported page (Studocu or Scribd).', 'error');
         downloadBtn.disabled = true;
         return;
       }
 
-      // Check if we can get info from the page
-      const results = await chrome.scripting.executeScript({
-        target: { tabId: tab.id },
-        world: 'MAIN',
-        func: () => {
-          try {
-            const props = window.__NEXT_DATA__?.props?.pageProps;
-            if (!props) return null;
-            return {
-              title: props.seoData?.originalTitle || document.title,
-              pages: props.pageDataList?.length || 0
-            };
-          } catch (e) {
-            return null;
-          }
-        }
-      });
-
-      const data = results[0]?.result;
-      if (data) {
-        docTitleEl.textContent = data.title;
-        docTitleEl.title = data.title; // tooltip
-        docPagesEl.textContent = data.pages;
-        docInfoEl.classList.remove('hidden');
-        downloadBtn.disabled = false;
-      } else {
-        showStatus('Not a valid document page or page not fully loaded.', 'error');
+      const siteType = getSiteType(url.hostname);
+      
+      if (!siteType) {
+        showStatus('Please navigate to a supported page (Studocu or Scribd).', 'error');
         downloadBtn.disabled = true;
+        return;
+      }
+
+      if (siteType === 'studocu') {
+        // Check if we can get info from the page (Next.js)
+        const results = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'MAIN',
+          func: () => {
+            try {
+              const props = window.__NEXT_DATA__?.props?.pageProps;
+              if (!props) return null;
+              return {
+                title: props.seoData?.originalTitle || document.title,
+                pages: props.pageDataList?.length || 0
+              };
+            } catch (e) {
+              return null;
+            }
+          }
+        });
+
+        const data = results[0]?.result;
+        if (data) {
+          docTitleEl.textContent = data.title;
+          docTitleEl.title = data.title;
+          docPagesEl.textContent = data.pages;
+          docTypeEl.textContent = 'Studocu';
+          docInfoEl.classList.remove('hidden');
+          downloadBtn.disabled = false;
+        } else {
+          showStatus('Not a valid document page or page not fully loaded.', 'error');
+          downloadBtn.disabled = true;
+        }
+
+      } else if (siteType === 'scribd') {
+        // Check if we can get info from Scribd page
+        const results = await chrome.scripting.executeScript({
+          target: { tabId: tab.id },
+          world: 'MAIN',
+          func: () => {
+            try {
+              // Try to get total pages from the page
+              const totalPagesEl = document.querySelector('[data-e2e="total-pages"]');
+              let pages = 0;
+              if (totalPagesEl) {
+                const text = totalPagesEl.textContent.replace('/', '').trim();
+                pages = parseInt(text) || 0;
+              }
+
+              // Count addPage calls or JSONP URLs
+              let jsonpCount = 0;
+              const scripts = document.querySelectorAll('script:not([src])');
+              const jsonpRegex = /html(?:2?-f)?\.scribdassets\.com\/[a-z0-9]+\/pages\/\d+-[a-f0-9]+\.jsonp/g;
+              for (const script of scripts) {
+                const text = script.textContent || '';
+                const matches = text.match(jsonpRegex);
+                if (matches) jsonpCount += matches.length;
+              }
+
+              // Also check docManager
+              let dmPages = 0;
+              const dm = window.docManager || window.__docManager;
+              if (dm && typeof dm.pages === 'object') {
+                dmPages = Object.keys(dm.pages).length;
+              }
+
+              const title = document.title
+                .replace(/\s*[\|\–-]\s*Scribd.*$/i, '')
+                .trim();
+
+              return {
+                title: title || document.title,
+                pages: Math.max(pages, dmPages, jsonpCount)
+              };
+            } catch (e) {
+              return null;
+            }
+          }
+        });
+
+        const data = results[0]?.result;
+        if (data) {
+          docTitleEl.textContent = data.title;
+          docTitleEl.title = data.title;
+          docPagesEl.textContent = data.pages || '?';
+          docTypeEl.textContent = 'Scribd';
+          docInfoEl.classList.remove('hidden');
+          downloadBtn.disabled = false;
+        } else {
+          showStatus('Not a valid Scribd document page or page not fully loaded.', 'error');
+          downloadBtn.disabled = true;
+        }
       }
     } catch (err) {
       console.error(err);
@@ -99,13 +180,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   fetchDocumentInfo();
 
-  // Remove watermark functionality
+  // Remove watermark functionality (Studocu only)
   removeWatermarkBtn.addEventListener('click', async () => {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       if (!tab) return;
       
-      const url = new URL(tab.url);
+      let url;
+      try {
+        url = new URL(tab.url);
+      } catch (e) {
+        showStatus('Failed to read tab URL.', 'error');
+        return;
+      }
+
+      const siteType = getSiteType(url.hostname);
+
+      if (siteType !== 'studocu') {
+        showStatus('Watermark removal is only available on Studocu.', 'error');
+        return;
+      }
       
       // Get all cookies for the current domain
       const cookies = await chrome.cookies.getAll({ domain: url.hostname, name: 'sd_docs' });
@@ -145,23 +239,27 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
       
-      const url = new URL(tab.url);
-      const allowedDomains = ['studocu.com', 'studeersnel.nl', 'studocu.id', 'studocu.vn'];
+      let url;
+      try {
+        url = new URL(tab.url);
+      } catch (e) {
+        throw new Error('Please navigate to a supported page first.');
+      }
+
+      const siteType = getSiteType(url.hostname);
       
-      const isAllowed = allowedDomains.some(domain => url.hostname.endsWith(domain));
-      
-      if (!isAllowed) {
-        throw new Error('Please navigate to a supported Studocu page first.');
+      if (!siteType) {
+        throw new Error('Please navigate to a supported page first.');
       }
 
       // Execute script
       await chrome.scripting.executeScript({
         target: { tabId: tab.id },
         files: ['download.js'],
-        world: 'MAIN' // VERY IMPORTANT: Inject to MAIN world to access window.__NEXT_DATA__
+        world: 'MAIN'
       });
       
-      showStatus('Download triggered successfully! Wait for print dialog.', 'success');
+      showStatus('Download triggered! Select "Save as PDF" in the print dialog.', 'success');
     } catch (err) {
       showStatus(err.message || 'An error occurred.', 'error');
     } finally {
