@@ -7,6 +7,10 @@ Versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **`Identifier 'EXT_VERSION' has already been declared`** — the
+  script runs in the page's MAIN world and can be injected twice
+  (reloading the extension without refreshing the tab). The version
+  constant now lives inside the IIFE so re-injection is harmless.
 - **Scribd text cut off at ~1/3 of each page** — the `text_layer` relies on
   `transform: scale(0.2)` over 5x-scaled coordinates; Chrome's print
   rasterizer fragments the layer by its untransformed geometry and clips

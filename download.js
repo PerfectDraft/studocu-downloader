@@ -1,11 +1,16 @@
 // ============================================================
 // Studocu & Scribd Downloader - Extension Script
 // Executed automatically by the extension (MAIN world)
+//
+// Everything lives inside one IIFE: this file is injected into
+// the page's MAIN world and can run more than once per page
+// (e.g. after reloading the extension without a page reload),
+// and a top-level `const` would throw "already been declared"
+// on the second injection.
 // ============================================================
 
-const EXT_VERSION = '1.2.1';
-
 (async () => {
+  const EXT_VERSION = '1.2.1';
   console.log(`[Downloader] Studocu & Scribd Downloader v${EXT_VERSION}`);
   const hostname = window.location.hostname;
   const isScribd = /(^|\.)scribd\.com$/.test(hostname);
